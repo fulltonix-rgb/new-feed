@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>APEX BRIEF</title>
+    <style>
+        /* ================================
+           1. CSS 스타일
+        ================================ */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: #0b0c10; color: #e5e5e7; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .app-container { width: 100%; max-width: 412px; height: 100vh; max-height: 892px; background: radial-gradient(circle at top, #1f222e 0%, #0b0c10 80%); position: relative; overflow: hidden; display: flex; flex-direction: column; border: 1px solid #2a2a35; box-shadow: 0 0 30px rgba(0,0,0,0.8); margin: 0 auto; }
+
+        /* HUD 및 NPC */
+        .hud-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: rgba(11, 12, 16, 0.6); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255, 255, 255, 0.1); z-index: 10; }
+        .brand-info h1 { font-size: 18px; font-weight: 900; letter-spacing: 1px; color: #fff; }
+        .brand-info span { color: #45f3ff; }
+        .sub-text { font-size: 9px; color: #888; font-family: monospace; letter-spacing: 1px; }
+        .header-actions { display: flex; align-items: center; gap: 12px; }
+        .live-status { font-size: 10px; font-weight: bold; color: #45f3ff; display: flex; align-items: center; gap: 4px; }
+        .live-status .dot { width: 6px; height: 6px; background-color: #45f3ff; border-radius: 50%; box-shadow: 0 0 8px #45f3ff; animation: blink 1.5s infinite; }
+        @keyframes blink { 50% { opacity: 0.3; } }
+        .settings-btn { background: transparent; border: 1px solid #45f3ff; color: #45f3ff; padding: 4px 10px; border-radius: 12px; font-size: 11px; cursor: pointer; }
+
+        .npc-section { position: relative; height: 35%; display: flex; justify-content: center; align-items: flex-end; overflow: hidden; border-bottom: 1px solid rgba(69, 243, 255, 0.2); }
+        .npc-avatar { height: 110%; width: 100%; object-fit: contain; object-position: bottom center; transform-origin: bottom center; margin-bottom: -10px; }
+        .npc-breathe { animation: breathe 4s ease-in-out infinite; }
+        @keyframes breathe { 0%, 100% { transform: scale(1) translateY(0); } 50% { transform: scale(1.02) translateY(-4px); } }
+        .npc-nameplate { position: absolute; bottom: 12px; left: 16px; background: rgba(0, 0, 0, 0.7); border-left: 3px solid #45f3ff; padding: 6px 12px; backdrop-filter: blur(4px); display: flex; flex-direction: column; border-radius: 0 4px 4px 0;}
+        .npc-nameplate span:first-child { font-size: 14px; font-weight: bold; color: #fff; }
+        .npc-role { font-size: 9px; color: #45f3ff; font-family: monospace; margin-top: 2px; }
+
+        /* 뷰 패널 공통 */
+        .content-section { flex: 1; position: relative; background: #0b0c10; overflow: hidden; }
+        .view-panel { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 16px; overflow-y: auto; transition: opacity 0.3s ease; }
+        .view-panel.hidden { opacity: 0; pointer-events: none; visibility: hidden; }
+        .view-panel.active { opacity: 1; pointer-events: auto; visibility: visible; }
+        .view-panel::-webkit-scrollbar { display: none; }
+        .section-heading { font-size: 11px; color: #45f3ff; font-weight: bold; letter-spacing: 1px; margin-bottom: 8px; font-family: monospace; }
+
+        /* 데이터 필터 탭 */
+        .filter-tabs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 4px; }
+        .filter-tabs::-webkit-scrollbar { display: none; }
+        .filter-btn { background: rgba(0,0,0,0.4); border: 1px solid #2a2a35; color: #aaa; padding: 6px 12px; font-size: 11px; border-radius: 6px; cursor: pointer; white-space: nowrap; transition: 0.2s; }
+        .filter-btn.active { background: rgba(69, 243, 255, 0.15); border-color: #45f3ff; color: #45f3ff; font-weight: bold; }
+
+        /* 터미널 데이터 시트 그리드 (시간 항목 부활) */
+        .terminal-grid { border: 1px solid #2a2a35; background: rgba(0,0,0,0.5); border-radius: 8px; overflow: hidden; }
+        .grid-header { display: flex; background: #151720; border-bottom: 1px solid #2a2a35; padding: 10px; font-size: 10px; color: #888; font-weight: bold; letter-spacing: 1px; font-family: monospace; }
+        .grid-row { display: flex; padding: 14px 10px; border-bottom: 1px solid #1a1c23; align-items: center; cursor: pointer; transition: background 0.2s; }
+        .grid-row:active { background: rgba(69, 243, 255, 0.1); }
+        .col-sec { width: 50px; font-size: 11px; font-weight: bold; color: #d4af37; }
+        .col-theme { width: 55px; font-size: 10px; font-family: monospace; color: #45f3ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .col-title { flex: 1; font-size: 13px; color: #e5e5e7; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
+        .col-time { width: 45px; font-size: 9px; color: #777; text-align: right; }
+
+        /* 무한 스크롤 트리거 */
+        .loading-trigger { text-align: center; padding: 24px 0; font-size: 11px; color: #45f3ff; font-family: monospace; letter-spacing: 1px; }
+        .loading-trigger span { animation: blink 1s infinite; }
+
+        /* 대화창 & 요약 */
+        .btn-back { background: transparent; border: none; color: #888; font-size: 12px; margin-bottom: 12px; cursor: pointer; display: flex; align-items: center; gap: 4px; }
+        .chat-container { display: flex; flex-direction: column; height: calc(100% - 30px); gap: 12px; }
+        .chat-history { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-bottom: 10px; }
+        .chat-history::-webkit-scrollbar { display: none; }
+
+        .msg-box { max-width: 95%; padding: 16px 20px; border-radius: 12px; line-height: 1.6; font-size: 14px; }
+        .msg-npc { align-self: flex-start; background: rgba(30, 30, 42, 0.95); border: 1px solid #45f3ff; color: #fff; border-top-left-radius: 2px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
+        .msg-user { align-self: flex-end; background: #45f3ff; color: #000; font-weight: bold; border-top-right-radius: 2px; }
+        .msg-npc ul { padding-left: 22px; margin-top: 12px; margin-bottom: 8px;}
+        .msg-npc li { margin-bottom: 10px; color: #d1d1d6; }
+
+        /* 원문 출처 링크 리스트 */
+        .inline-source-list { border-top: 1px dashed rgba(69, 243, 255, 0.3); margin-top: 16px; padding-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+        .inline-source-title { font-size: 11px; color: #45f3ff; font-family: monospace; letter-spacing: 1px; margin-bottom: 4px; }
+        .source-link-item { background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(69, 243, 255, 0.2); padding: 12px; border-radius: 8px; font-size: 12px; color: #e5e5e7; text-decoration: none; display: flex; align-items: center; justify-content: space-between; transition: 0.2s; cursor: pointer; }
+        .source-link-item:active { background: rgba(69, 243, 255, 0.15); border-color: #45f3ff; }
+        .source-badge { background: #45f3ff; color: #000; font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: bold; margin-right: 8px;}
+
+        /* 채팅 입력창 */
+        .chat-input-area { display: flex; gap: 8px; background: rgba(0,0,0,0.5); padding: 8px; border-radius: 12px; border: 1px solid #2a2a35; }
+        .chat-input-area input { flex: 1; background: transparent; border: none; color: #fff; font-size: 14px; padding: 0 8px; outline: none; }
+        .chat-input-area input::placeholder { color: #666; }
+        .btn-send { background: #45f3ff; border: none; color: #000; padding: 8px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+
+        /* 설정 모달창 */
+        .modal-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; display: flex; justify-content: center; align-items: center; padding: 16px; backdrop-filter: blur(5px); }
+        .modal-overlay.hidden { display: none; }
+        .modal-content { width: 100%; height: 90%; background: #1f222e; border: 1px solid #45f3ff; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #2a2a35; background: #151720;}
+        .modal-tabs { display: flex; gap: 12px; }
+        .modal-tab-btn { background: transparent; color: #888; border: none; font-size: 14px; font-weight: bold; padding: 8px 4px; cursor: pointer; }
+        .modal-tab-btn.active { color: #45f3ff; border-bottom: 2px solid #45f3ff; }
+        .btn-close { background: none; border: none; color: #fff; font-size: 20px; cursor: pointer; }
+        .settings-body { flex: 1; height: 100%; overflow: hidden; }
+        .settings-body.hidden { display: none; }
+        
+        /* 도감 스타일 (캐릭터 선택) */
+        .char-select-layout { display: flex; height: 100%; }
+        .char-list { width: 40%; border-right: 1px solid #2a2a35; overflow-y: auto; padding-bottom: 20px;}
+        .char-list::-webkit-scrollbar { display: none; }
+        .char-item { padding: 10px; display: flex; flex-direction: column; align-items: center; border-bottom: 1px solid #2a2a35; cursor: pointer; transition: background 0.2s; }
+        .char-item.selected { background: rgba(69, 243, 255, 0.1); border-right: 3px solid #45f3ff; }
+        .char-item-thumb { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; margin-bottom: 8px; border: 2px solid #45f3ff; background: #fff;}
+        .char-item-name { font-size: 11px; color: #fff; font-weight: bold; }
+        
+        .char-detail { flex: 1; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .detail-img-box { width: 140px; height: 140px; border-radius: 50%; overflow: hidden; border: 3px solid #d4af37; margin-bottom: 20px; box-shadow: 0 0 20px rgba(212, 175, 55, 0.3); background: #fff;}
+        .detail-img-box img { width: 100%; height: 100%; object-fit: cover; }
+        .char-detail h3 { font-size: 18px; color: #d4af37; margin-bottom: 8px; }
+        .char-detail p { font-size: 12px; color: #aaa; line-height: 1.5; margin-bottom: 24px; }
+        .btn-apply { background: #d4af37; color: #000; border: none; padding: 10px 24px; border-radius: 20px; font-weight: bold; font-size: 14px; cursor: pointer; width: 100%; }
+        
+        /* 언론사 설정 */
+        .media-settings-layout { padding: 20px; height: 100%; overflow-y: auto; }
+        .media-settings-layout::-webkit-scrollbar { display: none; }
+        .media-desc { font-size: 12px; color: #888; margin-bottom: 20px; text-align: center; }
+        .country-group { margin-bottom: 20px; background: rgba(0,0,0,0.3); border-radius: 8px; border: 1px solid #2a2a35; padding: 12px;}
+        .country-name { font-size: 13px; color: #45f3ff; font-weight: bold; margin-bottom: 12px; border-bottom: 1px solid #2a2a35; padding-bottom: 6px; }
+        .media-checkbox-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
+        .media-checkbox-item label { font-size: 13px; color: #ccc; cursor: pointer; width: 100%; }
+        .media-checkbox-item input { width: 18px; height: 18px; accent-color: #45f3ff; cursor: pointer;}
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="hud-header">
+            <div class="brand-info">
+                <h1>APEX <span>BRIEF</span></h1>
+                <div class="sub-text">AI INTELLIGENCE DESK</div>
+            </div>
+            <div class="header-actions">
+                <span class="live-status"><span class="dot"></span> ONLINE</span>
+                <button class="settings-btn" onclick="openSettingsModal()">⚙️ 설정</button>
+            </div>
+        </header>
+
+        <div class="npc-section">
+            <img id="currentNpcImg" class="npc-avatar npc-breathe" src="https://api.dicebear.com/7.x/lorelei/svg?seed=Sera&backgroundColor=c0a0c3" alt="AI 아나운서">
+            <div class="npc-nameplate">
+                <span id="currentNpcName">정보 장교 세라</span>
+                <span class="npc-role">AI NEWS ANCHOR</span>
+            </div>
+        </div>
+
+        <main class="content-section">
+            <div id="view-feed" class="view-panel active">
+                <div class="section-heading">LIVE DATA SHEET</div>
+                
+                <div class="filter-tabs" id="gridFilters">
+                    <button class="filter-btn active" onclick="filterGrid('ALL', this)">ALL</button>
+                    <button class="filter-btn" onclick="filterGrid('경제', this)">🟢 경제</button>
+                    <button class="filter-btn" onclick="filterGrid('사회', this)">🟢 사회</button>
+                    <button class="filter-btn" onclick="filterGrid('국제', this)">🟢 국제</button>
+                    <button class="filter-btn" onclick="filterGrid('긴급', this)">🔴 핫이슈</button>
+                </div>
+
+                <div class="terminal-grid">
+                    <div class="grid-header">
+                        <div class="col-sec">SEC</div>
+                        <div class="col-theme">THEME</div>
+                        <div class="col-title">HEADLINE</div>
+                        <div class="col-time">TIME</div>
+                    </div>
+                    <div class="grid-body" id="gridBody">
+                        </div>
+                </div>
+
+                <div class="loading-trigger" id="loadingTrigger">
+                    SCROLL FOR ARCHIVES...
+                </div>
+            </div>
+
+            <div id="view-qa" class="view-panel hidden">
+                <button class="btn-back" onclick="backToFeed()">◀ 시트로 복귀</button>
+                
+                <div class="chat-container">
+                    <div class="chat-history" id="chatHistory"></div>
+                    
+                    <div class="chat-input-area">
+                        <input type="text" id="chatInput" placeholder="기사에 대해 질문해보세요..." onkeypress="handleEnter(event)">
+                        <button class="btn-send" onclick="sendMessage()">전송</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <div id="settingsModal" class="modal-overlay hidden">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="modal-tabs">
+                        <button class="modal-tab-btn active" id="tab-char" onclick="switchTab('char')">캐릭터 변경</button>
+                        <button class="modal-tab-btn" id="tab-media" onclick="switchTab('media')">언론사 필터</button>
+                    </div>
+                    <button class="btn-close" onclick="closeSettingsModal()">✕</button>
+                </div>
+                
+                <div id="content-char" class="settings-body active">
+                    <div class="char-select-layout">
+                        <div class="char-list" id="charList"></div>
+                        <div class="char-detail">
+                            <div class="detail-img-box"><img id="previewImg" src="" alt="미리보기"></div>
+                            <h3 id="previewName">이름</h3>
+                            <p id="previewDesc">설명</p>
+                            <button class="btn-apply" onclick="applyCharacter()">해당 아나운서 배정</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="content-media" class="settings-body hidden">
+                    <div class="media-settings-layout">
+                        <p class="media-desc">선택된 언론사의 기사만 피드에 노출됩니다.</p>
+                        <div id="mediaListContainer"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ================================
+           2. 자바스크립트
+        ================================ */
+        // 2D 애니메이션 스타일 오픈소스 일러스트 (DiceBear Lorelei API 활용)
+        const characters = [
+            { id: 1, name: "루나", role: "모험가 AI", desc: "호기심 많고 활기찬 성향.<br>어려운 경제 뉴스도 밝고 쉽게 전달합니다.", img: "https://api.dicebear.com/7.x/lorelei/svg?seed=Luna&backgroundColor=ffd5dc" },
+            { id: 2, name: "세라", role: "마법사 AI", desc: "우아하고 여성스러운 성향.<br>심도 있는 분석을 차분한 목소리로 브리핑합니다.", img: "https://api.dicebear.com/7.x/lorelei/svg?seed=Sera&backgroundColor=c0a0c3" },
+            { id: 3, name: "클라라", role: "성기사 AI", desc: "강인하고 명예로운 성향.<br>국제 분쟁 및 정치 이슈를 명확하게 전달합니다.", img: "https://api.dicebear.com/7.x/lorelei/svg?seed=Clara&backgroundColor=b6e3e9" },
+            { id: 4, name: "미나", role: "야수사 AI", desc: "자연을 사랑하는 귀여운 성향.<br>환경 및 사회 이슈에 깊은 공감을 보입니다.", img: "https://api.dicebear.com/7.x/lorelei/svg?seed=Mina&backgroundColor=c1dfc4" },
+            { id: 5, name: "바이올렛", role: "암살자 AI", desc: "차갑고 섹시한 성향.<br>팩트 위주의 날카로운 핵심만을 브리핑합니다.", img: "https://api.dicebear.com/7.x/lorelei/svg?seed=Violet&backgroundColor=2d3436" },
+            { id: 6, name: "유나", role: "학자 AI", desc: "스마트하고 진지하지만 귀여운 성향.<br>방대한 통계 데이터를 완벽하게 요약합니다.", img: "https://api.dicebear.com/7.x/lorelei/svg?seed=Yuna&backgroundColor=fbe6c2" },
+            { id: 7, name: "카에데", role: "닌자 AI", desc: "날렵하고 섹시한 성향.<br>속보와 긴급 이슈를 가장 빠르게 캐치합니다.", img: "https://api.dicebear.com/7.x/lorelei/svg?seed=Kaede&backgroundColor=ffb6b9" },
+            { id: 8, name: "스텔라", role: "치유사 AI", desc: "온화하고 따뜻한 성향.<br>긍정적이고 희망적인 소식을 주로 다룹니다.", img: "https://api.dicebear.com/7.x/lorelei/svg?seed=Stella&backgroundColor=e2f0cb" },
+            { id: 9, name: "헬레나", role: "광전사 AI", desc: "거침없고 매혹적인 성향.<br>증시 폭락이나 빅이슈를 역동적으로 전달합니다.", img: "https://api.dicebear.com/7.x/lorelei/svg?seed=Helena&backgroundColor=ff9a9e" },
+            { id: 10, name: "아리아", role: "음유시인 AI", desc: "예술적이고 섹시한 성향.<br>문화, 스포츠 이슈를 스토리텔링 하듯 브리핑합니다.", img: "https://api.dicebear.com/7.x/lorelei/svg?seed=Aria&backgroundColor=dcd3ff" }
+        ];
+
+        const mediaDatabase = {
+            "대한민국": ["연합뉴스", "한국경제", "매일경제"],
+            "미국 / 글로벌": ["CNN", "블룸버그", "로이터", "WSJ"],
+            "유럽 / 중동": ["BBC", "파이낸셜타임스", "알자지라"]
+        };
+
+        let activeMediaList = [];
+        let currentCategoryFilter = 'ALL'; 
+
+        // 현재 기사 목록
+        let newsData = [
+            { id: 1, sec: "긴급", theme: "지정학", title: "[긴급] 중동 리스크 격화... 유가 배럴당 90달러 돌파", time: "10분 전", sources: ["로이터", "알자지라"], summary: ["긴장이 고조되며 국제 유가가 요동치고 있습니다.", "인플레이션 압력이 높아질 전망입니다."], links: [{ source: "로이터", text: "원유 선물 시장 실시간 동향", url: "#" }] },
+            { id: 2, sec: "경제", theme: "금리", title: "[경제] 한국은행, 기준금리 0.25%p 전격 인상", time: "25분 전", sources: ["한국경제", "연합뉴스"], summary: ["한국은행 금통위가 기준금리를 연 3.75%로 전격 인상했습니다.", "가계 부채와 자영업자들의 이자 부담이 가중될 것으로 우려됩니다."], links: [{ source: "한국경제", text: "금통위, 환율 방어 총력전 돌입", url: "#" }, { source: "연합뉴스", text: "시중 은행 대출금리 상향 조정", url: "#" }] },
+            { id: 3, sec: "국제", theme: "증시", title: "[국제] 미국 증시, 기술주 중심으로 최고치 경신", time: "1시간 전", sources: ["WSJ", "블룸버그"], summary: ["S&P 500과 나스닥 지수가 실적 호조에 힘입어 최고치를 경신했습니다.", "투자 심리가 위험 자산 선호로 기울고 있습니다."], links: [{ source: "WSJ", text: "월가, 기술주 주도 장세 하반기 지속", url: "#" }] },
+            { id: 4, sec: "사회", theme: "인구", title: "[사회] 초저출산 여파, 수도권 초등학교 신입생 0명", time: "3시간 전", sources: ["연합뉴스"], summary: ["저출산 기조로 인해 초등학교에서도 신입생이 없는 사태가 발생했습니다.", "학교 통폐합 위기가 현실화되며 교육 정책 재검토가 요구됩니다."], links: [{ source: "연합뉴스", text: "수도권마저 뚫린 학령인구 절벽", url: "#" }] }
+        ];
+
+        // 무한 스크롤용 과거 데이터 (시간순)
+        const historyPool = [
+            { id: 5, sec: "경제", theme: "암호화폐", title: "[경제] 비트코인 15% 폭락, 규제 리스크 확산", time: "1일 전", sources: ["WSJ"], summary: ["주요국 규제 우려로 암호화폐 시장 동반 급락.", "거래소 서버 일시 마비 사태 발생."], links: [{ source: "WSJ", text: "가상자산 시장 충격 분석", url: "#" }] },
+            { id: 6, sec: "긴급", theme: "물류", title: "[긴급] 홍해 물류 마비, 글로벌 해운 운임 급등", time: "1일 전", sources: ["로이터"], summary: ["후티 반군 공격 지속으로 해운사 홍해 운항 중단.", "인플레이션 재점화 우려."], links: [{ source: "로이터", text: "글로벌 해운사 우회 항로 채택", url: "#" }] },
+            { id: 7, sec: "국제", theme: "기술", title: "[국제] 중국 독자 OS 탑재율 90% 돌파", time: "2일 전", sources: ["연합뉴스"], summary: ["미국 제재 대응한 중국 자체 생태계 구축 가속화.", "정부 기관망 완전 자립 선언."], links: [{ source: "연합뉴스", text: "미중 기술 패권 경쟁 심화", url: "#" }] },
+            { id: 8, sec: "사회", theme: "기후", title: "[사회] 이상 기후 덮친 캘리포니아, 산불 피해 확산", time: "3일 전", sources: ["CNN"], summary: ["이례적인 고온 건조 현상으로 대규모 산불 발생.", "주민 10만 명에게 강제 대피령이 내려졌습니다."], links: [{ source: "CNN", text: "캘리포니아 주지사 비상사태 선포", url: "#" }] },
+            { id: 9, sec: "경제", theme: "원자재", title: "[경제] 구리 가격 톤당 1만 달러 돌파... 산업계 비상", time: "3일 전", sources: ["블룸버그"], summary: ["글로벌 전력망 확충 수요로 구리 가격 급등.", "제조업 원가 상승 압력 현실화."], links: [{ source: "블룸버그", text: "원자재 슈퍼사이클 진입 분석", url: "#" }] },
+            { id: 10, sec: "국제", theme: "정치", title: "[국제] EU 의회 선거 결과, 우파 연합 과반 확보", time: "4일 전", sources: ["BBC"], summary: ["유럽 전역에서 이민 정책 반발 표심 확인.", "향후 친환경 및 통상 정책의 대대적 수정 불가피."], links: [{ source: "BBC", text: "유럽 정치 지형 우클릭 가속도", url: "#" }] }
+        ];
+
+        let currentActiveChar = characters[1];
+        let selectedPreviewChar = characters[1];
+        let currentNewsContext = null;
+        let isLoadingHistory = false; 
+
+        const chatHistory = document.getElementById('chatHistory');
+        const loadingTrigger = document.getElementById('loadingTrigger');
+        const viewFeed = document.getElementById('view-feed'); 
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initMediaSettings();
+            renderCharList();
+            renderGrid();
+            viewFeed.addEventListener('scroll', handleInfiniteScroll);
+        });
+
+        function filterGrid(category, btnElement) {
+            currentCategoryFilter = category;
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+            renderGrid();
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('gridBody');
+            grid.innerHTML = '';
+            
+            let filteredNews = newsData.filter(news => news.sources.some(src => activeMediaList.includes(src)));
+            if(currentCategoryFilter !== 'ALL') {
+                filteredNews = filteredNews.filter(news => news.sec === currentCategoryFilter);
+            }
+
+            if (filteredNews.length === 0) {
+                grid.innerHTML = `<div style="padding:20px; text-align:center; font-size:11px; color:#888;">NO DATA FOUND.</div>`;
+                return;
+            }
+
+            filteredNews.forEach(news => {
+                let secColor = news.sec === "긴급" ? "#ff3b30" : (news.sec === "경제" ? "#d4af37" : (news.sec === "국제" ? "#45f3ff" : "#fff"));
+                grid.innerHTML += `
+                    <div class="grid-row" onclick="openBriefing(${news.id})">
+                        <div class="col-sec" style="color: ${secColor};">${news.sec}</div>
+                        <div class="col-theme">${news.theme}</div>
+                        <div class="col-title">${news.title}</div>
+                        <div class="col-time">${news.time}</div>
+                    </div>
+                `;
+            });
+        }
+
+        function handleInfiniteScroll(e) {
+            const el = e.target;
+            // 스크롤이 맨 밑에 도달했을 때 트리거
+            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 20) {
+                if (!isLoadingHistory && historyPool.length > 0 && currentCategoryFilter === 'ALL') {
+                    isLoadingHistory = true;
+                    loadingTrigger.innerHTML = `과거 데이터를 복호화 중입니다... <span>_</span>`;
+                    setTimeout(() => {
+                        const nextItems = historyPool.splice(0, 2); 
+                        newsData = [...newsData, ...nextItems];
+                        renderGrid();
+                        isLoadingHistory = false;
+                        if(historyPool.length === 0) {
+                            loadingTrigger.innerHTML = "모든 과거 기사를 불러왔습니다. //";
+                        } else {
+                            loadingTrigger.innerHTML = "SCROLL FOR ARCHIVES...";
+                        }
+                    }, 800);
+                }
+            }
+        }
+
+        function openBriefing(newsId) {
+            viewFeed.classList.remove('active');
+            viewFeed.classList.add('hidden');
+            document.getElementById('view-qa').classList.remove('hidden');
+            document.getElementById('view-qa').classList.add('active');
+            
+            currentNewsContext = newsData.find(n => n.id === newsId);
+            chatHistory.innerHTML = ''; 
+            
+            let summaryHtml = `선택하신 <strong>[${currentNewsContext.title}]</strong> 기사의 브리핑입니다.<ul>${currentNewsContext.summary.map(s => `<li>${s}</li>`).join('')}</ul>`;
+            
+            if(currentNewsContext.links && currentNewsContext.links.length > 0) {
+                summaryHtml += `<div class="inline-source-list">`;
+                summaryHtml += `<div class="inline-source-title">■ 관련 원문 출처</div>`;
+                currentNewsContext.links.forEach(link => {
+                    summaryHtml += `
+                        <a href="${link.url}" class="source-link-item" target="_blank" onclick="alert('실제 구현 시 해당 언론사 원문으로 이동합니다.')">
+                            <div><span class="source-badge">${link.source}</span> ${link.text}</div>
+                            <span>🔗</span>
+                        </a>
+                    `;
+                });
+                summaryHtml += `</div>`;
+            }
+
+            appendNpcMessage(summaryHtml);
+        }
+
+        function backToFeed() {
+            document.getElementById('view-qa').classList.remove('active');
+            document.getElementById('view-qa').classList.add('hidden');
+            viewFeed.classList.remove('hidden');
+            viewFeed.classList.add('active');
+            currentNewsContext = null;
+        }
+
+        function handleEnter(e) { if(e.key === 'Enter') sendMessage(); }
+
+        async function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const msg = input.value.trim();
+            if(!msg) return;
+
+            chatHistory.innerHTML += `<div class="msg-box msg-user">${msg}</div>`;
+            input.value = '';
+            scrollToBottom();
+            
+            setTimeout(() => {
+                const responses = [
+                    `"${msg}"에 대한 분석을 요청하셨군요. 추가 데이터를 연산 중입니다.`,
+                    "현재 확인된 데이터베이스 내에서는 해당 질문에 대한 연관성이 높게 나타납니다.",
+                    "전문가들은 이 사안이 시장에 미치는 파급력이 장기화될 것으로 봅니다."
+                ];
+                appendNpcMessage(responses[Math.floor(Math.random() * responses.length)]);
+            }, 1000);
+        }
+
+        function appendNpcMessage(htmlContent) {
+            chatHistory.innerHTML += `<div class="msg-box msg-npc">${htmlContent}</div>`;
+            scrollToBottom();
+        }
+        function scrollToBottom() { chatHistory.scrollTop = chatHistory.scrollHeight; }
+
+        function openSettingsModal() { document.getElementById('settingsModal').classList.remove('hidden'); }
+        function closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
+        
+        function switchTab(tabName) {
+            document.querySelectorAll('.modal-tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.settings-body').forEach(body => body.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            document.getElementById(`content-${tabName}`).classList.remove('hidden');
+            document.getElementById(`content-${tabName}`).classList.add('active');
+        }
+
+        function initMediaSettings() {
+            const container = document.getElementById('mediaListContainer');
+            container.innerHTML = '';
+            activeMediaList = [];
+            for (const [country, list] of Object.entries(mediaDatabase)) {
+                const group = document.createElement('div');
+                group.className = 'country-group';
+                let html = `<div class="country-name">${country}</div>`;
+                list.forEach(media => {
+                    activeMediaList.push(media); 
+                    html += `<div class="media-checkbox-item"><label for="chk_${media}">${media}</label><input type="checkbox" id="chk_${media}" value="${media}" checked onchange="updateMediaFilter()"></div>`;
+                });
+                group.innerHTML = html;
+                container.appendChild(group);
+            }
+        }
+
+        function updateMediaFilter() {
+            const checkboxes = document.querySelectorAll('#mediaListContainer input[type="checkbox"]');
+            activeMediaList = [];
+            checkboxes.forEach(chk => { if (chk.checked) activeMediaList.push(chk.value); });
+            renderGrid();
+        }
+
+        function renderCharList() {
+            const list = document.getElementById('charList');
+            list.innerHTML = '';
+            characters.forEach(c => {
+                list.innerHTML += `<div class="char-item ${c.id === selectedPreviewChar.id ? 'selected' : ''}" id="char_tab_${c.id}" onclick="selectPreviewChar(${c.id})"><img class="char-item-thumb" src="${c.img}" alt="${c.name}"><div class="char-item-name">NO.${c.id} ${c.name}</div></div>`;
+            });
+            selectPreviewChar(currentActiveChar.id);
+        }
+
+        function selectPreviewChar(id) {
+            selectedPreviewChar = characters.find(c => c.id === id);
+            document.querySelectorAll('.char-item').forEach(el => el.classList.remove('selected'));
+            document.getElementById(`char_tab_${id}`).classList.add('selected');
+            document.getElementById('previewImg').src = selectedPreviewChar.img;
+            document.getElementById('previewName').innerText = `${selectedPreviewChar.name} (${selectedPreviewChar.role})`;
+            document.getElementById('previewDesc').innerHTML = selectedPreviewChar.desc;
+        }
+
+        function applyCharacter() {
+            currentActiveChar = selectedPreviewChar;
+            document.getElementById('currentNpcImg').src = currentActiveChar.img;
+            document.getElementById('currentNpcName').innerText = `정보 장교 ${currentActiveChar.name}`;
+            closeSettingsModal();
+        }
+    </script>
+</body>
+</html>
